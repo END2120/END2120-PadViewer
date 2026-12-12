@@ -52,6 +52,9 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         loadPhoto()
         invalidate()
     }
+    private val onLeds: () -> Unit = { invalidate() }
+    private val ledBuf = IntArray(10)
+    private var ledFollowing = false
 
     init {
         applySettings()
@@ -67,6 +70,15 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         showFps = live && Settings.showFps
         syncDesign()
         loadPhoto()
+        updateLedFollowing()
+    }
+
+    /** Follow Flydroid PAD's lighting only while the Vader design is on screen. */
+    private fun updateLedFollowing() {
+        val want = isAttachedToWindow && skinId == "vader" && Settings.vaderLedSync
+        if (want == ledFollowing) return
+        ledFollowing = want
+        if (want) LedSync.acquire(context) else LedSync.release()
     }
 
     private fun loadPhoto() {
@@ -81,6 +93,7 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
             skinId = want
             skin = Skins.create(want)
             loadPhoto()
+            updateLedFollowing()
         }
     }
 
@@ -96,12 +109,19 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         if (live) InputEngine.addListener(onInput)
         Settings.addListener(onSettings)
         PhotoStore.addListener(onPhotos)
+        LedSync.addListener(onLeds)
+        updateLedFollowing()
     }
 
     override fun onDetachedFromWindow() {
         InputEngine.removeListener(onInput)
         Settings.removeListener(onSettings)
         PhotoStore.removeListener(onPhotos)
+        LedSync.removeListener(onLeds)
+        if (ledFollowing) {
+            ledFollowing = false
+            LedSync.release()
+        }
         super.onDetachedFromWindow()
     }
 
@@ -117,6 +137,14 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         if (live) {
             InputEngine.snapshot(snap)
             if (fixedDesign == null && Settings.design == "auto") syncDesign()
+        }
+        style.led = null
+        if (ledFollowing) {
+            val next = LedSync.colorsNow(ledBuf)
+            if (next != null) {
+                style.led = ledBuf
+                if (next >= 0) postInvalidateDelayed(maxOf(8L, next))
+            }
         }
         val s = minOf(width / skin.width(), height / skin.height())
         val dx = (width - skin.width() * s) / 2f

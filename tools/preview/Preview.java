@@ -62,6 +62,37 @@ public final class Preview {
         System.out.println("wrote " + out);
     }
 
+    /** Each D-pad direction on its own, flat and over the photo, for every design. */
+    static void dpadSheet(String out, String dir) throws Exception {
+        int[] dirs = {PadState.UP, PadState.DOWN, PadState.LEFT, PadState.RIGHT};
+        float k = 0.5f;
+        BufferedImage img = new BufferedImage(8 * 180, 4 * 180, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(0x7A8592));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        float[][] centers = {{203, 300}, {221, 296}, {388, 426}, {386, 368}};
+        for (int r = 0; r < 4; r++) {
+            Skin sk = Skins.create(Skins.IDS[r]);
+            BufferedImage ph = placed(sk, dir, true);
+            for (int c = 0; c < 8; c++) {
+                PadState s = new PadState();
+                s.btn[dirs[c % 4]] = true;
+                SkinStyle st = new SkinStyle();
+                if (c >= 4) { st.photoMode = true; st.photo = ph; }
+                Graphics2D gg = (Graphics2D) g.create();
+                gg.translate(c * 180, r * 180);
+                gg.clipRect(0, 0, 180, 180);
+                gg.scale(1.0, 1.0);
+                gg.translate(90 - centers[r][0] * 1.0, 90 - centers[r][1] * 1.0);
+                sk.draw(new AwtGfx(gg), s, st);
+                gg.dispose();
+            }
+        }
+        g.dispose();
+        ImageIO.write(img, "png", new File(out));
+        System.out.println("wrote " + out);
+    }
+
     static PadState busyState() {
         PadState busy = new PadState();
         busy.btn[PadState.A] = true;
@@ -111,6 +142,10 @@ public final class Preview {
         String only = args.length > 2 ? args[2] : null;
         if ("grid".equals(only)) {
             grid(out, scale);
+            return;
+        }
+        if ("dpad".equals(only)) {
+            dpadSheet(out, args.length > 3 ? args[3] : "photos");
             return;
         }
         if ("align".equals(only) || "photo".equals(only)) {

@@ -45,6 +45,8 @@ object Settings {
     var device by StatePref("device", "auto")
     /** Draw the live input over an imported photo of the controller. */
     var photoMode by StatePref("photo_mode", false)
+    /** Show the Vader 5 Pro's LED strip as Flydroid PAD reports it. */
+    var vaderLedSync by StatePref("vader_led_sync", true)
 
     val effectiveAnalogColor: Int get() = if (analogSameAsPressed) pressedColor else analogColor
 

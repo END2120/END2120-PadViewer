@@ -13,6 +13,8 @@
     <!-- To check whether Shizuku is installed -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Flydroid PAD: lighting of the Vader 5 Pro -->
+        <provider android:authorities="dev.flydroid.pad.lights" />
     </queries>
 
     <application

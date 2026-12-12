@@ -7,19 +7,24 @@ public final class VaderSkin extends Skin {
             ICON = 0xFF9A9AA0, TRIGGER = 0xFF323236;
 
     static final float FACE_X = 717, FACE_Y = 255, FACE_D = 54, FACE_R = 27;
-    static final float DPAD_X = 384, DPAD_Y = 376;
+    // D-pad: measured on the photo (cross centre and arm edges)
+    static final float DPAD_X = 386, DPAD_Y = 368;
 
     private final VPath body = VPath.smoothClosed(Traced.VADER_BODY);
     private final VPath panel = VPath.smoothClosed(Traced.VADER_PANEL);
-    private final VPath trim = VPath.smoothOpen(VPath.withMirror(Traced.VADER_TRIM_LEFT, 500));
+    private final float[] trimPts = VPath.withMirror(Traced.VADER_TRIM_LEFT, 500);
+    private final VPath trim = VPath.smoothOpen(trimPts);
+    private final VPath[] trimSegs = new VPath[trimPts.length / 2 - 1];
+    private static final float TRIM_W = 11f;
     private final VPath lb = VPath.smoothClosed(Traced.VADER_LB);
     private final VPath rb = lb.mirrorX(500);
     private final VPath lt = new VPath().roundRect(226, 4, 344, 110, 38, 38, 12, 12);
     private final VPath rt = lt.mirrorX(500);
     private final VPath lm = new VPath().roundRect(156, 92, 212, 116, 12);
     private final VPath rm = lm.mirrorX(500);
-    private final VPath dpadBase = new VPath().roundRect(DPAD_X - 76, DPAD_Y - 76, DPAD_X + 76, DPAD_Y + 76, 50);
-    private final VPath[] arms = crossArms(DPAD_X, DPAD_Y, 70, 23, 8);
+    private final VPath dpadBase = new VPath().roundRect(310, 295, 462, 443, 48);
+    // four identical arms meeting diagonally in the middle, so every direction lights the same way
+    private final VPath[] arms = psArms(DPAD_X, DPAD_Y, 74, 24, 24, 0);
     private final VPath pill = new VPath().roundRect(-24, -10, 24, 10, 10);
     private final VPath[] back = new VPath[4];
     private static final float[] BACK_X = {404, 452, 548, 596};
@@ -31,6 +36,10 @@ public final class VaderSkin extends Skin {
         look.ring = GOLD;
         look.ringWidth = 16f;
         for (int i = 0; i < 4; i++) back[i] = new VPath().roundRect(BACK_X[i] - 21, 556, BACK_X[i] + 21, 584, 12);
+        for (int i = 0; i < trimSegs.length; i++) {
+            trimSegs[i] = new VPath().moveTo(trimPts[2 * i], trimPts[2 * i + 1])
+                    .lineTo(trimPts[2 * i + 2], trimPts[2 * i + 3]);
+        }
     }
 
     @Override
@@ -52,8 +61,9 @@ public final class VaderSkin extends Skin {
     protected void drawSkin(Gfx g, PadState s, SkinStyle st) {
         trigger(g, lt, 226, 4, 344, 110, s.lt, s.btn[PadState.L2], "LT", st, TRIGGER, LABEL);
         trigger(g, rt, 656, 4, 774, 110, s.rt, s.btn[PadState.R2], "RT", st, TRIGGER, LABEL);
-        button(g, lm, s.btn[PadState.LM], TRIGGER, st);
-        button(g, rm, s.btn[PadState.RM], TRIGGER, st);
+        // LM/RM and the back buttons aren't visible from the front: always drawn, also over a photo
+        g.fill(lm, s.btn[PadState.LM] ? st.pressed : TRIGGER);
+        g.fill(rm, s.btn[PadState.RM] ? st.pressed : TRIGGER);
         g.text("LM", 184, 104, 16, s.btn[PadState.LM] ? onColor(st.pressed) : LABEL, true);
         g.text("RM", 816, 104, 16, s.btn[PadState.RM] ? onColor(st.pressed) : LABEL, true);
 
@@ -63,7 +73,7 @@ public final class VaderSkin extends Skin {
         label(g, "LB", 300, 142, 20, s.btn[PadState.L1], LABEL, st);
         label(g, "RB", 700, 142, 20, s.btn[PadState.R1], LABEL, st);
         base(g, panel, PANEL);
-        if (!photo) g.stroke(trim, GOLD, 10f);
+        ledStrip(g, st);
 
         // Home (where the logo sits; drawn as a plain ring)
         boolean home = s.btn[PadState.HOME];
@@ -93,6 +103,29 @@ public final class VaderSkin extends Skin {
             g.fill(back[i], on ? st.pressed : DARK);
             g.text(BACK_LABEL[i], BACK_X[i], 570, 17, on ? onColor(st.pressed) : ICON, true);
         }
+    }
+
+    /** The LED strip along the lower edge: synced colours if available, otherwise the photo's gold. */
+    private void ledStrip(Gfx g, SkinStyle st) {
+        int[] led = st.led;
+        if (led == null || led.length == 0) {
+            if (!photo) g.stroke(trim, GOLD, TRIM_W);
+            return;
+        }
+        int n = trimSegs.length;
+        for (int i = 0; i < n; i++) {
+            float u = (i + 0.5f) / n * (led.length - 1);
+            int a = (int) u;
+            int b = Math.min(led.length - 1, a + 1);
+            g.stroke(trimSegs[i], lerp(led[a], led[b], u - a), TRIM_W);
+        }
+    }
+
+    private static int lerp(int c0, int c1, float t) {
+        int r = Math.round(((c0 >> 16) & 0xFF) + (((c1 >> 16) & 0xFF) - ((c0 >> 16) & 0xFF)) * t);
+        int gg = Math.round(((c0 >> 8) & 0xFF) + (((c1 >> 8) & 0xFF) - ((c0 >> 8) & 0xFF)) * t);
+        int b = Math.round((c0 & 0xFF) + ((c1 & 0xFF) - (c0 & 0xFF)) * t);
+        return 0xFF000000 | (r << 16) | (gg << 8) | b;
     }
 
     private void pillButton(Gfx g, float cx, float cy, float deg, boolean on, SkinStyle st) {

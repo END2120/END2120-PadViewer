@@ -16,7 +16,8 @@ public final class XboxSkin extends Skin {
     private final VPath rb = lb.mirrorX(500);
     private final VPath lt = new VPath().roundRect(216, 4, 334, 110, 38, 38, 12, 12);
     private final VPath rt = lt.mirrorX(500);
-    private final VPath[] arms = crossArms(DPAD_X, DPAD_Y, 52, 18, 6);
+    // four identical arms meeting diagonally in the middle, so every direction lights the same way
+    private final VPath[] arms = psArms(DPAD_X, DPAD_Y, 52, 18, 18, 0);
     private final VPath share = new VPath().roundRect(478, 323, 522, 345, 11);
     private final VPath viewIcon = new VPath().roundRect(427, 278, 441, 290, 2).roundRect(432, 283, 446, 295, 2);
     private final VPath menuIcon = new VPath().moveTo(555, 280).lineTo(571, 280).moveTo(555, 286).lineTo(571, 286)

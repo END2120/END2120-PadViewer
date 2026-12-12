@@ -16,6 +16,8 @@ public final class SkinStyle {
     public boolean photoMode = false;
     /** The cut-out photo for the current design, already in skin space (backend bitmap), or null. */
     public Object photo;
+    /** Colours along the Vader's LED strip, left to right (ARGB), or null when not synced. */
+    public int[] led;
 
     public void copyFrom(SkinStyle o) {
         pressed = o.pressed;
@@ -25,5 +27,6 @@ public final class SkinStyle {
         deadzone = o.deadzone;
         photoMode = o.photoMode;
         photo = o.photo;
+        led = o.led;
     }
 }

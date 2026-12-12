@@ -51,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.padviewer.Settings
 import dev.padviewer.input.InputEngine
 import dev.padviewer.overlay.OverlayService
+import dev.padviewer.overlay.LedSync
 import dev.padviewer.overlay.PadView
 import dev.padviewer.overlay.PhotoStore
 import dev.padviewer.shizuku.ShizukuBridge
@@ -234,7 +235,33 @@ private fun DesignCard() {
                 }
             }
         }
+        VaderLights()
     }
+}
+
+/** The Vader's lower LED strip, mirrored from Flydroid PAD. */
+@Composable
+private fun VaderLights() {
+    SwitchRow(
+        "Vader 5 ProのライトをFlydroid PADと同期", Settings.vaderLedSync, { Settings.vaderLedSync = it },
+        sub = "下部のLEDラインを、コントローラーに設定されている光り方で表示します",
+    )
+    if (!Settings.vaderLedSync) return
+    val a = LedSync.anim
+    val text = when (LedSync.status) {
+        LedSync.Status.UNAVAILABLE -> "Flydroid PADのライト設定を読めません。Flydroid PADを入れてShizukuを起動するか、Flydroid PADを最新版にしてください。読めない間は金色で表示します。"
+        LedSync.Status.NO_DATA -> "Flydroid PADにライト設定がまだありません。Flydroid PADでコントローラーにつないで、プロファイルを読み込んでください。"
+        LedSync.Status.SYNCED -> if (a != null) {
+            val p = if (a.slot >= 0) "プロファイル${a.slot + 1}・" else ""
+            val head = when {
+                a.source == LedSync.Source.BACKUP -> "Flydroid PADが最後に読み込んだ設定を表示中: "
+                a.connected -> "同期中: "
+                else -> "同期中(最後に読み込んだ設定): "
+            }
+            head + p + LedSync.effectName(a.effect) + "・明るさ${a.brightness}%"
+        } else ""
+    }
+    Hint(text)
 }
 
 /** Pick a photo per design; it is cut out along the traced outline and aligned automatically. */
