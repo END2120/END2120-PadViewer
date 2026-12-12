@@ -84,9 +84,9 @@ public final class VaderSkin extends Skin {
         faceButton(g, 757, 389, 25, s.btn[PadState.C], DARK, 0, "C", ICON, st);
         faceButton(g, 814, 350, 25, s.btn[PadState.Z], DARK, 0, "Z", ICON, st);
 
-        // Sticks: the photo shows the caps above their rings (perspective).
-        stick(g, 281, 257, 56, 277, 229, 34, 26, s.lx, s.ly, s.btn[PadState.L3], st, look);
-        stick(g, 612, 384, 58, 608, 350, 34, 26, s.rx, s.ry, s.btn[PadState.R3], st, look);
+        // Sticks centred on their gold rings (centres fitted to the rings in the photo).
+        stick(g, 279, 253.5f, 57, 279, 253.5f, 34, 26, s.lx, s.ly, s.btn[PadState.L3], st, look);
+        stick(g, 612, 372.5f, 57, 612, 372.5f, 34, 26, s.rx, s.ry, s.btn[PadState.R3], st, look);
 
         for (int i = 0; i < 4; i++) {
             boolean on = s.btn[BACK_BTN[i]];
