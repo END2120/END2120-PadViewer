@@ -10,10 +10,10 @@ public final class Skins {
     public static Skin create(String id) {
         if (id == null) id = "ps5";
         switch (id) {
-            case "ps4": return new PlayStationSkin(false);
-            case "xbox": return new XboxLayoutSkin(false);
-            case "vader": return new XboxLayoutSkin(true);
-            default: return new PlayStationSkin(true);
+            case "ps4": return new Ps4Skin();
+            case "xbox": return new XboxSkin();
+            case "vader": return new VaderSkin();
+            default: return new Ps5Skin();
         }
     }
 }

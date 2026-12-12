@@ -1,31 +1,27 @@
 package dev.padviewer.render;
 
 /**
- * A controller design. Geometry lives in a 1000-unit-wide space and is built once;
- * {@link #draw} only fills cached paths, so it is cheap enough for every frame at 120 Hz.
+ * A controller design, drawn flat (solid colours only). Geometry lives in a
+ * 1000 x 720 space and is built once; {@link #draw} only fills cached paths, so it is
+ * cheap enough for every frame at 120 Hz.
  */
 public abstract class Skin {
+    public static final float W = 1000f, H = 720f;
+
     public abstract String id();
 
     public float width() {
-        return 1000f;
+        return W;
     }
 
     public float height() {
-        return 680f;
+        return H;
     }
 
-    private final VPath plate = new VPath();
-    private boolean plateBuilt;
+    private final VPath plate = new VPath().roundRect(0, 0, W, H, 60);
 
     public final void draw(Gfx g, PadState s, SkinStyle st) {
-        if (st.plate) {
-            if (!plateBuilt) {
-                plate.roundRect(0, 0, width(), height(), 60);
-                plateBuilt = true;
-            }
-            g.fill(plate, 0xB80E0F13);
-        }
+        if (st.plate) g.fill(plate, 0xCC4A505B);
         drawSkin(g, s, st);
     }
 
@@ -44,14 +40,6 @@ public abstract class Skin {
         return (na << 24) | (c & 0xFFFFFF);
     }
 
-    public static int mix(int a, int b, float t) {
-        t = Math.max(0f, Math.min(1f, t));
-        int aa = (a >>> 24) & 0xFF, ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-        int ba = (b >>> 24) & 0xFF, br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        return (Math.round(aa + (ba - aa) * t) << 24) | (Math.round(ar + (br - ar) * t) << 16)
-                | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
-    }
-
     /** Black or white, whichever reads better on top of {@code c}. */
     public static int onColor(int c) {
         float r = ((c >> 16) & 0xFF) / 255f, g = ((c >> 8) & 0xFF) / 255f, b = (c & 0xFF) / 255f;
@@ -59,52 +47,50 @@ public abstract class Skin {
         return lum > 0.55f ? 0xFF15171C : 0xFFFFFFFF;
     }
 
-    // ------------------------------------------------------------------ shared parts
+    // ------------------------------------------------------------------ parts
 
-    protected static void glow(Gfx g, float cx, float cy, float r, int color) {
-        g.circle(cx, cy, r + 16, alpha(color, 0.10f));
-        g.circle(cx, cy, r + 9, alpha(color, 0.18f));
-        g.circle(cx, cy, r + 4, alpha(color, 0.30f));
-    }
-
-    /** Trigger gauge filling from the bottom. */
+    /** Trigger, filled from the bottom by how far it is pulled. */
     protected static void trigger(Gfx g, VPath shape, float l, float t, float r, float b, float value,
-                                  boolean digital, String label, SkinStyle st, int base, int edge, int labelColor) {
+                                  boolean digital, String label, SkinStyle st, int base, int labelColor) {
         float v = Math.max(0f, Math.min(1f, value));
         if (digital && v < 0.02f) v = 1f;
         g.fill(shape, base);
+        float top = b - (b - t) * v;
         if (v > 0f) {
             g.save();
-            g.clipRect(l - 2, b - (b - t) * v, r + 2, b + 2);
+            g.clipRect(l - 2, top, r + 2, b + 2);
             g.fill(shape, st.analog);
             g.restore();
         }
-        g.stroke(shape, digital ? st.pressed : edge, digital ? 6f : 3f);
         float cx = (l + r) / 2f;
-        float labelY = t + 30;
-        boolean labelCovered = v > 0f && b - (b - t) * v < labelY + 10;
-        g.text(label, cx, labelY, 28, labelCovered ? onColor(st.analog) : labelColor, true);
+        float labelY = t + (b - t) * 0.32f;
+        g.text(label, cx, labelY, 28, v > 0f && top < labelY + 10 ? onColor(st.analog) : labelColor, true);
         if (st.triggerValues) {
-            float valueY = b - 24;
-            boolean valueCovered = v > 0f && b - (b - t) * v < valueY + 10;
-            g.text(PCT[Math.round(v * 100)], cx, valueY, 24, valueCovered ? onColor(st.analog) : labelColor, false);
+            float valueY = t + (b - t) * 0.72f;
+            g.text(PCT[Math.round(v * 100)], cx, valueY, 23,
+                    v > 0f && top < valueY + 10 ? onColor(st.analog) : labelColor, false);
         }
     }
 
-    /** Bumper or other flat button with a centred label. */
-    protected static void flatButton(Gfx g, VPath shape, boolean pressed, int base, int edge, String label,
-                                     float lx, float ly, float size, int labelColor, SkinStyle st) {
+    /** Solid button with an optional label. */
+    protected static void button(Gfx g, VPath shape, boolean pressed, int base, String label, float lx, float ly,
+                                 float size, int labelColor, SkinStyle st) {
         g.fill(shape, pressed ? st.pressed : base);
-        g.stroke(shape, pressed ? alpha(0xFFFFFFFF, 0.5f) : edge, 3f);
         if (label != null) g.text(label, lx, ly, size, pressed ? onColor(st.pressed) : labelColor, true);
     }
 
     public static final class StickLook {
-        public int well = 0xFF14161B, wellRing = 0xFF2C3038, cap = 0xFF2A2D34, capInner = 0xFF1E2026,
-                capEdge = 0xFF3A3E47, accentRing = 0;
+        public int well, cap, top;
+        public int ring = 0; // optional accent ring around the well (Vader)
+
+        public StickLook(int well, int cap, int top) {
+            this.well = well;
+            this.cap = cap;
+            this.top = top;
+        }
     }
 
-    /** Analog stick: a well with a cap that moves with the stick. */
+    /** Analog stick: a dark well and a cap that moves with the stick. */
     protected static void stick(Gfx g, float cx, float cy, float wellR, float capR, float x, float y,
                                 boolean click, SkinStyle st, StickLook look) {
         float mag = (float) Math.hypot(x, y);
@@ -123,23 +109,13 @@ public abstract class Skin {
             y *= k;
             mag = (mag - dz) / (1f - dz);
         }
+        if (look.ring != 0) g.circle(cx, cy, wellR + 9, look.ring);
         g.circle(cx, cy, wellR, look.well);
-        g.ring(cx, cy, wellR - 2, look.wellRing, 4f);
-        if (look.accentRing != 0) g.ring(cx, cy, wellR + 5, look.accentRing, 6f);
-        // Faint guide of the full travel, so small tilts are easy to read.
-        float travel = wellR - capR * 0.55f;
-        g.ring(cx, cy, travel, alpha(st.analog, 0.10f + 0.25f * mag), 2f);
+        float travel = wellR - capR * 0.45f;
         float px = cx + x * travel, py = cy + y * travel;
-        if (mag > 0.02f) {
-            g.line(cx, cy, px, py, alpha(st.analog, 0.35f + 0.5f * mag), 6f);
-            g.circle(px, py, capR + 10, alpha(st.analog, 0.18f + 0.22f * mag));
-        }
-        if (click) glow(g, px, py, capR, st.pressed);
+        if (mag > 0.03f) g.circle(px, py, capR + 6, st.analog);
         g.circle(px, py, capR, click ? st.pressed : look.cap);
-        g.circle(px, py, capR * 0.74f, click ? mix(st.pressed, 0xFF000000, 0.15f) : look.capInner);
-        g.ring(px, py, capR * 0.74f, click ? alpha(0xFFFFFFFF, 0.35f) : look.capEdge, 2.5f);
-        g.ring(px, py, capR - 2, mag > 0.02f ? alpha(st.analog, 0.45f + 0.55f * mag) : look.capEdge,
-                mag > 0.02f ? 5f : 3f);
+        g.circle(px, py, capR * 0.70f, click ? st.pressed : look.top);
     }
 
     // ------------------------------------------------------------------ glyphs
@@ -148,10 +124,9 @@ public abstract class Skin {
     private static final VPath TRI = new VPath(), SQ = new VPath(), CIR = new VPath(), CROSS = new VPath();
 
     static {
-        float s = (float) Math.sqrt(3) / 2f;
-        TRI.poly(0f, -0.62f, 0.62f * s * 1.08f, 0.31f, -0.62f * s * 1.08f, 0.31f);
-        SQ.rect(-0.42f, -0.42f, 0.42f, 0.42f);
-        CIR.circle(0, 0, 0.47f);
+        TRI.poly(0f, -0.56f, 0.52f, 0.34f, -0.52f, 0.34f);
+        SQ.rect(-0.40f, -0.40f, 0.40f, 0.40f);
+        CIR.circle(0, 0, 0.46f);
         CROSS.moveTo(-0.42f, -0.42f).lineTo(0.42f, 0.42f).moveTo(0.42f, -0.42f).lineTo(-0.42f, 0.42f);
     }
 
@@ -164,32 +139,28 @@ public abstract class Skin {
         g.restore();
     }
 
-    /** Round face button with either a PlayStation glyph or a letter. */
-    protected static void faceButton(Gfx g, float cx, float cy, float r, boolean pressed, int base, int edge,
+    /** Round face button with a PlayStation glyph or a letter. */
+    protected static void faceButton(Gfx g, float cx, float cy, float r, boolean pressed, int base,
                                      int glyph, String letter, int symbolColor, SkinStyle st) {
-        if (pressed) glow(g, cx, cy, r, st.pressed);
         g.circle(cx, cy, r, pressed ? st.pressed : base);
-        g.ring(cx, cy, r - 1.5f, pressed ? alpha(0xFFFFFFFF, 0.55f) : edge, 3f);
         int c = pressed ? onColor(st.pressed) : symbolColor;
-        if (glyph != 0) glyph(g, glyph, cx, cy, r * 1.25f, c, r * 0.16f);
+        if (glyph != 0) glyph(g, glyph, cx, cy, r * 1.25f, c, r * 0.15f);
         else g.text(letter, cx, cy, r * 1.15f, c, true);
     }
 
-    /** D-pad: four arm shapes, each lit separately. */
-    protected static void dpad(Gfx g, VPath plate, VPath[] arms, VPath[] arrows, PadState s, int plateColor,
-                               int armColor, int edge, int arrowColor, SkinStyle st) {
-        if (plate != null) g.fill(plate, plateColor);
+    /** D-pad: four arms, each lit separately; optional arrow on each. */
+    protected static void dpad(Gfx g, VPath[] arms, VPath[] arrows, PadState s, int armColor, int arrowColor,
+                               SkinStyle st) {
         boolean[] on = {s.btn[PadState.UP], s.btn[PadState.DOWN], s.btn[PadState.LEFT], s.btn[PadState.RIGHT]};
         for (int i = 0; i < 4; i++) {
             g.fill(arms[i], on[i] ? st.pressed : armColor);
-            g.stroke(arms[i], on[i] ? alpha(0xFFFFFFFF, 0.5f) : edge, 3f);
             if (arrows != null) g.fill(arrows[i], on[i] ? onColor(st.pressed) : arrowColor);
         }
     }
 
-    /** Small arrow triangle pointing out from (cx, cy) in direction dir (0 up, 1 down, 2 left, 3 right). */
+    /** Small arrow triangle centred on (cx, cy) pointing dir (0 up, 1 down, 2 left, 3 right). */
     protected static VPath arrow(float cx, float cy, int dir, float size) {
-        float h = size * 0.5f, w = size * 0.62f;
+        float h = size * 0.5f, w = size * 0.6f;
         switch (dir) {
             case 0: return new VPath().poly(cx, cy - h, cx + w, cy + h * 0.6f, cx - w, cy + h * 0.6f);
             case 1: return new VPath().poly(cx, cy + h, cx - w, cy - h * 0.6f, cx + w, cy - h * 0.6f);
@@ -198,13 +169,77 @@ public abstract class Skin {
         }
     }
 
-    /** Cross-shaped D-pad (Xbox style): plate + four arms. */
-    protected static VPath[] crossArms(float cx, float cy, float arm, float half, float gapToCenter) {
-        float r = 10f;
-        VPath up = new VPath().roundRect(cx - half, cy - arm, cx + half, cy - gapToCenter, r, r, 2, 2);
-        VPath down = new VPath().roundRect(cx - half, cy + gapToCenter, cx + half, cy + arm, 2, 2, r, r);
-        VPath left = new VPath().roundRect(cx - arm, cy - half, cx - gapToCenter, cy + half, r, 2, 2, r);
-        VPath right = new VPath().roundRect(cx + gapToCenter, cy - half, cx + arm, cy + half, 2, r, r, 2);
+    /** Arrows for a D-pad centred at (cx, cy), each at distance d. */
+    protected static VPath[] arrows(float cx, float cy, float d, float size) {
+        return new VPath[]{arrow(cx, cy - d, 0, size), arrow(cx, cy + d, 1, size), arrow(cx - d, cy, 2, size),
+                arrow(cx + d, cy, 3, size)};
+    }
+
+    /** Plus-shaped D-pad split into four arms. */
+    protected static VPath[] crossArms(float cx, float cy, float reach, float half, float r) {
+        VPath up = new VPath().roundRect(cx - half, cy - reach, cx + half, cy, r, r, 0, 0);
+        VPath down = new VPath().roundRect(cx - half, cy, cx + half, cy + reach, 0, 0, r, r);
+        VPath left = new VPath().roundRect(cx - reach, cy - half, cx, cy + half, r, 0, 0, r);
+        VPath right = new VPath().roundRect(cx, cy - half, cx + reach, cy + half, 0, r, r, 0);
         return new VPath[]{up, down, left, right};
+    }
+
+    /** PlayStation-style D-pad: four separate arms pointing at the centre. */
+    protected static VPath[] psArms(float cx, float cy, float reach, float half, float inner, float tip) {
+        VPath[] out = new VPath[4];
+        float r = half * 0.45f;
+        for (int dir = 0; dir < 4; dir++) {
+            // Up arm in local coordinates, then rotated.
+            float[] xy = {-half, -reach, half, -reach, half, -inner, 0, -tip, -half, -inner};
+            float[] p = new float[xy.length];
+            for (int i = 0; i < xy.length; i += 2) {
+                float x = xy[i], y = xy[i + 1], rx, ry;
+                switch (dir) {
+                    case 1: rx = -x; ry = -y; break;
+                    case 2: rx = y; ry = -x; break;
+                    case 3: rx = -y; ry = x; break;
+                    default: rx = x; ry = y;
+                }
+                p[i] = cx + rx;
+                p[i + 1] = cy + ry;
+            }
+            float ux = p[2] - p[0], uy = p[3] - p[1];
+            float ul = (float) Math.hypot(ux, uy);
+            ux /= ul;
+            uy /= ul;
+            float ix = p[8] - p[0], iy = p[9] - p[1];
+            float il = (float) Math.hypot(ix, iy);
+            ix /= il;
+            iy /= il;
+            VPath v = new VPath();
+            v.moveTo(p[0] + ix * r, p[1] + iy * r);
+            v.quadTo(p[0], p[1], p[0] + ux * r, p[1] + uy * r);
+            v.lineTo(p[2] - ux * r, p[3] - uy * r);
+            v.quadTo(p[2], p[3], p[2] + ix * r, p[3] + iy * r);
+            v.lineTo(p[4], p[5]);
+            v.lineTo(p[6], p[7]);
+            v.lineTo(p[8], p[9]);
+            out[dir] = v.close();
+        }
+        return out;
+    }
+
+    /** Builds a left-right symmetric closed outline from its left half (points from top centre going round). */
+    protected static VPath mirrored(float[][] leftHalf) {
+        // leftHalf: first entry {x, y} start (on the axis x=500), then cubic segments {c1x,c1y,c2x,c2y,x,y},
+        // ending back on the axis. The right half is the mirror, traversed in reverse.
+        VPath p = new VPath();
+        p.moveTo(leftHalf[0][0], leftHalf[0][1]);
+        for (int i = 1; i < leftHalf.length; i++) {
+            float[] s = leftHalf[i];
+            p.cubicTo(s[0], s[1], s[2], s[3], s[4], s[5]);
+        }
+        for (int i = leftHalf.length - 1; i >= 1; i--) {
+            float[] s = leftHalf[i];
+            float[] prev = leftHalf[i - 1];
+            float px = prev.length == 2 ? prev[0] : prev[4], py = prev.length == 2 ? prev[1] : prev[5];
+            p.cubicTo(1000 - s[2], s[3], 1000 - s[0], s[1], 1000 - px, py);
+        }
+        return p.close();
     }
 }

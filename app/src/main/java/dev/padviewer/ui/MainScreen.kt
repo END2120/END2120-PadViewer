@@ -104,7 +104,7 @@ private fun PreviewCard() {
         ) {
             AndroidView(
                 factory = { PadView(it, live = true) },
-                modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 680f),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 720f),
             )
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -237,7 +237,7 @@ private fun DesignOption(
             if (preview != null) {
                 AndroidView(
                     factory = { PadView(it, live = false).apply { fixedDesign = preview } },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 680f),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 720f),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

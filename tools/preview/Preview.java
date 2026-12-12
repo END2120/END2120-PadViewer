@@ -10,10 +10,33 @@ import java.io.File;
 
 /** Renders every skin idle and with sample input into one contact sheet. */
 public final class Preview {
+    /** 2x2 sheet of idle designs, for comparing shapes. */
+    static void grid(String out, float scale) throws Exception {
+        int cw = Math.round(1000 * scale), ch = Math.round(720 * scale);
+        BufferedImage img = new BufferedImage(cw * 2, ch * 2, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(0x7A8592));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        for (int i = 0; i < 4; i++) {
+            Graphics2D gg = (Graphics2D) g.create();
+            gg.translate((i % 2) * cw, (i / 2) * ch);
+            gg.scale(scale, scale);
+            Skins.create(Skins.IDS[i]).draw(new AwtGfx(gg), new PadState(), new SkinStyle());
+            gg.dispose();
+        }
+        g.dispose();
+        ImageIO.write(img, "png", new File(out));
+        System.out.println("wrote " + out);
+    }
+
     public static void main(String[] args) throws Exception {
         String out = args.length > 0 ? args[0] : "preview.png";
         float scale = args.length > 1 ? Float.parseFloat(args[1]) : 0.5f;
         String only = args.length > 2 ? args[2] : null;
+        if ("grid".equals(only)) {
+            grid(out, scale);
+            return;
+        }
         String[] ids = only != null ? new String[]{only} : Skins.IDS;
 
         PadState idle = new PadState();
@@ -44,7 +67,7 @@ public final class Preview {
         plate.pressed = 0xFFFF4F8B;
         plate.analog = 0xFFFFB020;
 
-        int cw = Math.round(1000 * scale), ch = Math.round(700 * scale);
+        int cw = Math.round(1000 * scale), ch = Math.round(720 * scale);
         BufferedImage img = new BufferedImage(cw * 3, ch * ids.length, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setColor(new Color(0x5A6470));

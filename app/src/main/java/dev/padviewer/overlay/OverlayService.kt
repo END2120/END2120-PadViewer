@@ -30,6 +30,7 @@ import dev.padviewer.MainActivity
 import dev.padviewer.R
 import dev.padviewer.Settings
 import dev.padviewer.input.InputEngine
+import dev.padviewer.render.Skin
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -134,7 +135,7 @@ class OverlayService : Service() {
     private fun sizePx(): Pair<Int, Int> {
         val dm = resources.displayMetrics
         val w = (BASE_WIDTH_DP * dm.density * Settings.scale).roundToInt().coerceAtLeast(80)
-        return w to (w * 0.68f).roundToInt()
+        return w to (w * Skin.H / Skin.W).roundToInt()
     }
 
     private fun addOverlay() {
