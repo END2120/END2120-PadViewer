@@ -14,6 +14,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Icon
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
 import android.view.Display
@@ -167,6 +168,9 @@ class OverlayService : Service() {
         running = true
     }
 
+    private fun currentDisplay(): Display? =
+        pad?.display ?: getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+
     /** Saved position, or centred near the top if none (or after "reset"). */
     private fun place(lp: WindowManager.LayoutParams) {
         val dm = resources.displayMetrics
@@ -181,7 +185,7 @@ class OverlayService : Service() {
 
     private fun targetHz(): Int {
         val want = Settings.refreshHz
-        val max = maxRefresh(pad?.display ?: wm.defaultDisplay)
+        val max = maxRefresh(currentDisplay())
         return if (want <= 0) max else minOf(want, max)
     }
 
@@ -192,7 +196,9 @@ class OverlayService : Service() {
         lp.alpha = Settings.opacity.coerceIn(0.1f, 1f)
         val hz = targetHz()
         lp.preferredRefreshRate = hz.toFloat()
-        lp.preferredDisplayModeId = pickMode(pad?.display ?: wm.defaultDisplay, hz)
+        // Pin the display mode only when asking for more than 60 Hz; for 60 Hz just vote,
+        // so a game that runs at 120 Hz isn't dragged down by the overlay.
+        lp.preferredDisplayModeId = if (hz > 60) pickMode(currentDisplay(), hz) else 0
         frame?.editing = !locked
     }
 
