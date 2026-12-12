@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PadViewer</string>
+    <string name="channel_overlay">オーバーレイ表示</string>
+    <string name="notif_title">コントローラー表示中</string>
+    <string name="notif_locked">ロック中(タッチは下のアプリに届きます)</string>
+    <string name="notif_unlocked">ロック解除中: ドラッグで移動、ピンチで拡大縮小</string>
+    <string name="action_lock">ロック</string>
+    <string name="action_unlock">ロック解除</string>
+    <string name="action_hide">隠す</string>
+    <string name="action_show">表示</string>
+    <string name="action_stop">停止</string>
+</resources>

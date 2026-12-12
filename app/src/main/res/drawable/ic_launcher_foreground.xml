@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generic gamepad silhouette with a lit button, 108dp adaptive icon (66dp safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E9ECF1"
+        android:pathData="M38,38 L70,38 C78,38 83,44 85,52 L88,66 C89.5,73 85,77 80,74 C77,72 74,67 70,64 L38,64 C34,67 31,72 28,74 C23,77 18.5,73 20,66 L23,52 C25,44 30,38 38,38 Z" />
+    <path
+        android:fillColor="#16181D"
+        android:pathData="M32,49 h4 v-4 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 Z" />
+    <path
+        android:fillColor="#2FC4FF"
+        android:pathData="M72,47 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+    <path
+        android:fillColor="#16181D"
+        android:pathData="M72,57 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0 M67,52 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0 M77,52 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+</vector>

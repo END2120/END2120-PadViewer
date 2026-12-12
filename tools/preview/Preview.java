@@ -1,0 +1,68 @@
+import dev.padviewer.render.PadState;
+import dev.padviewer.render.Skin;
+import dev.padviewer.render.SkinStyle;
+import dev.padviewer.render.Skins;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+/** Renders every skin idle and with sample input into one contact sheet. */
+public final class Preview {
+    public static void main(String[] args) throws Exception {
+        String out = args.length > 0 ? args[0] : "preview.png";
+        float scale = args.length > 1 ? Float.parseFloat(args[1]) : 0.5f;
+        String only = args.length > 2 ? args[2] : null;
+        String[] ids = only != null ? new String[]{only} : Skins.IDS;
+
+        PadState idle = new PadState();
+        PadState busy = new PadState();
+        busy.btn[PadState.A] = true;
+        busy.btn[PadState.Y] = true;
+        busy.btn[PadState.R1] = true;
+        busy.btn[PadState.UP] = true;
+        busy.btn[PadState.RIGHT] = true;
+        busy.btn[PadState.R3] = true;
+        busy.btn[PadState.START] = true;
+        busy.btn[PadState.C] = true;
+        busy.btn[PadState.M2] = true;
+        busy.btn[PadState.LM] = true;
+        busy.lx = -0.7f;
+        busy.ly = -0.55f;
+        busy.rx = 0.35f;
+        busy.ry = 0.9f;
+        busy.lt = 0.35f;
+        busy.rt = 1f;
+        busy.touch[0] = true;
+        busy.touchX[0] = 0.3f;
+        busy.touchY[0] = 0.6f;
+
+        SkinStyle st = new SkinStyle();
+        SkinStyle plate = new SkinStyle();
+        plate.plate = true;
+        plate.pressed = 0xFFFF4F8B;
+        plate.analog = 0xFFFFB020;
+
+        int cw = Math.round(1000 * scale), ch = Math.round(700 * scale);
+        BufferedImage img = new BufferedImage(cw * 3, ch * ids.length, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(0x5A6470));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        for (int r = 0; r < ids.length; r++) {
+            Skin sk = Skins.create(ids[r]);
+            PadState[] states = {idle, busy, busy};
+            SkinStyle[] styles = {st, st, plate};
+            for (int c = 0; c < 3; c++) {
+                Graphics2D gg = (Graphics2D) g.create();
+                gg.translate(c * cw, r * ch);
+                gg.scale(scale, scale);
+                sk.draw(new AwtGfx(gg), states[c], styles[c]);
+                gg.dispose();
+            }
+        }
+        g.dispose();
+        ImageIO.write(img, "png", new File(out));
+        System.out.println("wrote " + out);
+    }
+}

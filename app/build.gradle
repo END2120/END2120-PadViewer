@@ -1,0 +1,79 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace = 'dev.padviewer'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'dev.padviewer'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = '0.1.0'
+    }
+
+    // Same key every build, so a new APK installs over the old one.
+    signingConfigs {
+        debug {
+            storeFile = file('padviewer.keystore')
+            storePassword = 'android'
+            keyAlias = 'padviewer'
+            keyPassword = 'android'
+        }
+    }
+
+    // Shizuku starts InputUserService by class name in another process, so no shrinking.
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.debug
+            minifyEnabled = false
+        }
+        release {
+            signingConfig = signingConfigs.debug
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        compose = true
+        aidl = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.12.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+
+    // Reading /dev/input needs shell rights; Shizuku provides them without root.
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
