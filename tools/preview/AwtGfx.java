@@ -106,6 +106,12 @@ public final class AwtGfx implements Gfx {
         g.draw(new java.awt.geom.Line2D.Float(x0, y0, x1, y1));
     }
 
+    @Override public void image(Object image, float l, float t, float r, float b) {
+        java.awt.image.BufferedImage im = (java.awt.image.BufferedImage) image;
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(im, Math.round(l), Math.round(t), Math.round(r - l), Math.round(b - t), null);
+    }
+
     @Override public void text(String s, float cx, float cy, float size, int argb, boolean bold) {
         Font f = new Font("SansSerif", bold ? Font.BOLD : Font.PLAIN, 1).deriveFont(size);
         g.setFont(f);

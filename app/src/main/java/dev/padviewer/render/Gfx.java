@@ -32,6 +32,9 @@ public interface Gfx {
 
     void line(float x0, float y0, float x1, float y1, int argb, float width);
 
+    /** Draw a bitmap (backend-specific object) stretched into the rectangle. */
+    void image(Object image, float l, float t, float r, float b);
+
     /** Text centred on (cx, cy). */
     void text(String s, float cx, float cy, float size, int argb, boolean bold);
 }

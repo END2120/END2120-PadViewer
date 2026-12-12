@@ -48,6 +48,10 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         applySettings()
         invalidate()
     }
+    private val onPhotos: () -> Unit = {
+        loadPhoto()
+        invalidate()
+    }
 
     init {
         applySettings()
@@ -59,8 +63,14 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         style.triggerValues = Settings.triggerValues
         style.plate = Settings.plate
         style.deadzone = Settings.deadzone
+        style.photoMode = Settings.photoMode
         showFps = live && Settings.showFps
         syncDesign()
+        loadPhoto()
+    }
+
+    private fun loadPhoto() {
+        style.photo = if (style.photoMode) PhotoStore.get(context, skinId) else null
     }
 
     private fun syncDesign() {
@@ -70,6 +80,7 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         if (want != skinId) {
             skinId = want
             skin = Skins.create(want)
+            loadPhoto()
         }
     }
 
@@ -84,11 +95,13 @@ class PadView(context: Context, private val live: Boolean = true) : View(context
         super.onAttachedToWindow()
         if (live) InputEngine.addListener(onInput)
         Settings.addListener(onSettings)
+        PhotoStore.addListener(onPhotos)
     }
 
     override fun onDetachedFromWindow() {
         InputEngine.removeListener(onInput)
         Settings.removeListener(onSettings)
+        PhotoStore.removeListener(onPhotos)
         super.onDetachedFromWindow()
     }
 

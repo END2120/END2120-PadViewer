@@ -12,6 +12,10 @@ public final class SkinStyle {
     public boolean plate = false;
     /** Stick dead zone for display, 0..0.5. */
     public float deadzone = 0f;
+    /** Draw on top of an imported photo instead of the flat design. */
+    public boolean photoMode = false;
+    /** The cut-out photo for the current design, already in skin space (backend bitmap), or null. */
+    public Object photo;
 
     public void copyFrom(SkinStyle o) {
         pressed = o.pressed;
@@ -19,5 +23,7 @@ public final class SkinStyle {
         triggerValues = o.triggerValues;
         plate = o.plate;
         deadzone = o.deadzone;
+        photoMode = o.photoMode;
+        photo = o.photo;
     }
 }

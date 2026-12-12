@@ -43,6 +43,8 @@ object Settings {
     var posY by StatePref("pos_y", -1)
     /** "auto" = whichever controller was used last, otherwise a controller key. */
     var device by StatePref("device", "auto")
+    /** Draw the live input over an imported photo of the controller. */
+    var photoMode by StatePref("photo_mode", false)
 
     val effectiveAnalogColor: Int get() = if (analogSameAsPressed) pressedColor else analogColor
 

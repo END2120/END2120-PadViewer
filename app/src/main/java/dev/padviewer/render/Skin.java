@@ -1,14 +1,25 @@
 package dev.padviewer.render;
 
 /**
- * A controller design, drawn flat (solid colours only). Geometry lives in a
- * 1000 x 720 space and is built once; {@link #draw} only fills cached paths, so it is
- * cheap enough for every frame at 120 Hz.
+ * A controller design in a 1000 x 720 space. Two looks:
+ *  - flat: solid-colour drawing of the traced controller,
+ *  - photo: an imported photo (already cut out and aligned to this space) with only the
+ *    live state (pressed buttons, stick tilt, triggers) drawn on top.
+ * Geometry is built once; drawing a frame only fills cached paths.
  */
 public abstract class Skin {
     public static final float W = 1000f, H = 720f;
 
     public abstract String id();
+
+    /** Outline of the controller, used to cut imported photos out of their background. */
+    public abstract VPath silhouette();
+
+    /**
+     * The reference photo this design was traced from: {width, height, scale, offsetX, offsetY}.
+     * A photo of that size maps into skin space as x * scale + offsetX.
+     */
+    public abstract float[] photoRef();
 
     public float width() {
         return W;
@@ -19,9 +30,13 @@ public abstract class Skin {
     }
 
     private final VPath plate = new VPath().roundRect(0, 0, W, H, 60);
+    /** True while drawing over a photo: only live state is drawn. */
+    protected boolean photo;
 
     public final void draw(Gfx g, PadState s, SkinStyle st) {
+        photo = st.photoMode && st.photo != null;
         if (st.plate) g.fill(plate, 0xCC4A505B);
+        if (photo) g.image(st.photo, 0, 0, W, H);
         drawSkin(g, s, st);
     }
 
@@ -49,9 +64,18 @@ public abstract class Skin {
 
     // ------------------------------------------------------------------ parts
 
-    /** Trigger, filled from the bottom by how far it is pulled. */
-    protected static void trigger(Gfx g, VPath shape, float l, float t, float r, float b, float value,
-                                  boolean digital, String label, SkinStyle st, int base, int labelColor) {
+    /** Static part of the flat drawing (skipped over a photo). */
+    protected void base(Gfx g, VPath p, int color) {
+        if (!photo) g.fill(p, color);
+    }
+
+    protected void baseCircle(Gfx g, float cx, float cy, float r, int color) {
+        if (!photo) g.circle(cx, cy, r, color);
+    }
+
+    /** Trigger gauge above the controller, filled from the bottom by how far it is pulled. */
+    protected void trigger(Gfx g, VPath shape, float l, float t, float r, float b, float value,
+                           boolean digital, String label, SkinStyle st, int base, int labelColor) {
         float v = Math.max(0f, Math.min(1f, value));
         if (digital && v < 0.02f) v = 1f;
         g.fill(shape, base);
@@ -72,16 +96,27 @@ public abstract class Skin {
         }
     }
 
-    /** Solid button with an optional label. */
-    protected static void button(Gfx g, VPath shape, boolean pressed, int base, String label, float lx, float ly,
-                                 float size, int labelColor, SkinStyle st) {
-        g.fill(shape, pressed ? st.pressed : base);
-        if (label != null) g.text(label, lx, ly, size, pressed ? onColor(st.pressed) : labelColor, true);
+    /** Button of any shape: base colour, or the pressed colour while held. */
+    protected void button(Gfx g, VPath shape, boolean pressed, int base, SkinStyle st) {
+        if (pressed) g.fill(shape, st.pressed);
+        else if (!photo) g.fill(shape, base);
+    }
+
+    protected void roundButton(Gfx g, float cx, float cy, float r, boolean pressed, int base, SkinStyle st) {
+        if (pressed) g.circle(cx, cy, r, st.pressed);
+        else if (!photo) g.circle(cx, cy, r, base);
+    }
+
+    /** Text on a button (only while pressed when over a photo, since the photo has its own). */
+    protected void label(Gfx g, String text, float x, float y, float size, boolean pressed, int color, SkinStyle st) {
+        if (pressed) g.text(text, x, y, size, onColor(st.pressed), true);
+        else if (!photo) g.text(text, x, y, size, color, true);
     }
 
     public static final class StickLook {
         public int well, cap, top;
-        public int ring = 0; // optional accent ring around the well (Vader)
+        public int ring = 0;
+        public float ringWidth = 0f;
 
         public StickLook(int well, int cap, int top) {
             this.well = well;
@@ -90,9 +125,12 @@ public abstract class Skin {
         }
     }
 
-    /** Analog stick: a dark well and a cap that moves with the stick. */
-    protected static void stick(Gfx g, float cx, float cy, float wellR, float capR, float x, float y,
-                                boolean click, SkinStyle st, StickLook look) {
+    /**
+     * Analog stick. (wx, wy) is the well, (cx, cy) the cap at rest (they differ when the
+     * photo shows the stick in perspective).
+     */
+    protected void stick(Gfx g, float wx, float wy, float wellR, float cx, float cy, float capR, float travel,
+                         float x, float y, boolean click, SkinStyle st, StickLook look) {
         float mag = (float) Math.hypot(x, y);
         if (mag > 1f) {
             x /= mag;
@@ -109,13 +147,19 @@ public abstract class Skin {
             y *= k;
             mag = (mag - dz) / (1f - dz);
         }
-        if (look.ring != 0) g.circle(cx, cy, wellR + 9, look.ring);
-        g.circle(cx, cy, wellR, look.well);
-        float travel = wellR - capR * 0.45f;
         float px = cx + x * travel, py = cy + y * travel;
-        if (mag > 0.03f) g.circle(px, py, capR + 6, st.analog);
-        g.circle(px, py, capR, click ? st.pressed : look.cap);
-        g.circle(px, py, capR * 0.70f, click ? st.pressed : look.top);
+        boolean tilted = mag > 0.03f;
+        if (!photo) {
+            if (look.ring != 0) g.ring(wx, wy, wellR + look.ringWidth / 2f, look.ring, look.ringWidth);
+            g.circle(wx, wy, wellR, look.well);
+            if (tilted) g.circle(px, py, capR + 6, st.analog);
+            g.circle(px, py, capR, click ? st.pressed : look.cap);
+            g.circle(px, py, capR * 0.76f, click ? st.pressed : look.top);
+        } else {
+            if (click) g.circle(px, py, capR, st.pressed);
+            else if (tilted) g.circle(px, py, capR, alpha(st.analog, 0.45f));
+            if (tilted) g.ring(px, py, capR, st.analog, 7f);
+        }
     }
 
     // ------------------------------------------------------------------ glyphs
@@ -140,21 +184,33 @@ public abstract class Skin {
     }
 
     /** Round face button with a PlayStation glyph or a letter. */
-    protected static void faceButton(Gfx g, float cx, float cy, float r, boolean pressed, int base,
-                                     int glyph, String letter, int symbolColor, SkinStyle st) {
+    protected void faceButton(Gfx g, float cx, float cy, float r, boolean pressed, int base,
+                              int glyph, String letter, int symbolColor, SkinStyle st) {
+        if (!pressed && photo) return;
         g.circle(cx, cy, r, pressed ? st.pressed : base);
         int c = pressed ? onColor(st.pressed) : symbolColor;
-        if (glyph != 0) glyph(g, glyph, cx, cy, r * 1.25f, c, r * 0.15f);
+        if (glyph != 0) glyph(g, glyph, cx, cy, r * 1.2f, c, r * 0.13f);
         else g.text(letter, cx, cy, r * 1.15f, c, true);
     }
 
     /** D-pad: four arms, each lit separately; optional arrow on each. */
-    protected static void dpad(Gfx g, VPath[] arms, VPath[] arrows, PadState s, int armColor, int arrowColor,
-                               SkinStyle st) {
+    protected void dpad(Gfx g, VPath[] arms, VPath[] arrows, PadState s, int armColor, int arrowColor,
+                        SkinStyle st) {
         boolean[] on = {s.btn[PadState.UP], s.btn[PadState.DOWN], s.btn[PadState.LEFT], s.btn[PadState.RIGHT]};
         for (int i = 0; i < 4; i++) {
+            if (!on[i] && photo) continue;
             g.fill(arms[i], on[i] ? st.pressed : armColor);
             if (arrows != null) g.fill(arrows[i], on[i] ? onColor(st.pressed) : arrowColor);
+        }
+    }
+
+    /** Touchpad fingers. */
+    protected static void touches(Gfx g, PadState s, SkinStyle st, float l, float t, float r, float b) {
+        for (int i = 0; i < 2; i++) {
+            if (!s.touch[i]) continue;
+            float x = l + s.touchX[i] * (r - l);
+            float y = t + s.touchY[i] * (b - t);
+            g.circle(x, y, 16, st.analog);
         }
     }
 
@@ -189,7 +245,6 @@ public abstract class Skin {
         VPath[] out = new VPath[4];
         float r = half * 0.45f;
         for (int dir = 0; dir < 4; dir++) {
-            // Up arm in local coordinates, then rotated.
             float[] xy = {-half, -reach, half, -reach, half, -inner, 0, -tip, -half, -inner};
             float[] p = new float[xy.length];
             for (int i = 0; i < xy.length; i += 2) {
@@ -222,24 +277,5 @@ public abstract class Skin {
             out[dir] = v.close();
         }
         return out;
-    }
-
-    /** Builds a left-right symmetric closed outline from its left half (points from top centre going round). */
-    protected static VPath mirrored(float[][] leftHalf) {
-        // leftHalf: first entry {x, y} start (on the axis x=500), then cubic segments {c1x,c1y,c2x,c2y,x,y},
-        // ending back on the axis. The right half is the mirror, traversed in reverse.
-        VPath p = new VPath();
-        p.moveTo(leftHalf[0][0], leftHalf[0][1]);
-        for (int i = 1; i < leftHalf.length; i++) {
-            float[] s = leftHalf[i];
-            p.cubicTo(s[0], s[1], s[2], s[3], s[4], s[5]);
-        }
-        for (int i = leftHalf.length - 1; i >= 1; i--) {
-            float[] s = leftHalf[i];
-            float[] prev = leftHalf[i - 1];
-            float px = prev.length == 2 ? prev[0] : prev[4], py = prev.length == 2 ? prev[1] : prev[5];
-            p.cubicTo(1000 - s[2], s[3], 1000 - s[0], s[1], 1000 - px, py);
-        }
-        return p.close();
     }
 }

@@ -4,7 +4,8 @@ Gamepad Viewer のように、コントローラーの押しているボタン�
 
 ## できること
 
-- デザイン: **PS4 / PS5 / Xbox / Vader 5 Pro**(+ 接続中のコントローラーに合わせる「自動」)
+- デザイン: **PS4 / PS5 / Xbox / Vader 5 Pro**(+ 接続中のコントローラーに合わせる「自動」)。形は実物の正面写真からトレース
+- 表示モード: 単色の「シンプル」と、読み込んだ実物の写真の上に入力を重ねる「実物の写真」
 - アナログトリガー(L2/R2・LT/RT)を押し込み量に応じて表示(%表示の切り替え可)
 - スティックの傾き、L3/R3、十字キー、ホーム、PS のタッチパッド(クリック・指の位置)
 - Vader 5 Pro の C / Z、LM / RM、背面 M1〜M4(コントローラーやFlydroid PAD 側で割り当てられている場合)
@@ -27,8 +28,12 @@ Android では、ゲームなど別のアプリが前面にあるとき、普通
 
 Shizuku がなくても、PadViewer を開いている間は画面上のプレビューが動きます(色やデザインの確認用)。
 
+### 実物の写真モード
+
+「デザイン」で「実物の写真」を選び、各コントローラーの「写真を選ぶ」から正面写真(背景は白)を読み込みます。トレースした外形で背景を切り抜き、ボタン位置に合わせて配置します。デザインの元にした写真と同じ画像なら位置は完全に一致し、別の写真ならコントローラーの範囲を検出して合わせます。写真はメーカーの画像なのでアプリやリポジトリには入れておらず、読み込んだ写真は端末の中にだけ保存されます。
+
 ## 開発メモ
 
-- `app/src/main/java/dev/padviewer/render/` … デザイン(プラットフォーム非依存の Java)。`tools/preview/run.sh out.png` で PC 上に画像として描けます
+- `app/src/main/java/dev/padviewer/render/` … デザイン(プラットフォーム非依存の Java)。`tools/preview/run.sh out.png` で PC 上に画像として描けます。外形データ `Traced.java` は `tools/trace/` のスクリプトで写真から生成
 - `app/src/main/java/dev/padviewer/input/` … getevent / dumpsys / .kl の解析と入力のデコード。`tools/test-core.sh` で Android なしでテストできます
 - `shizuku/InputUserService.java` … Shizuku が shell 権限で起動するプロセス。evdev を読んで SYN_REPORT 単位でアプリに送ります

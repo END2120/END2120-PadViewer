@@ -32,6 +32,18 @@ public final class VPath {
     }
 
     public int opCount() { return nOps; }
+
+    /** {left, top, right, bottom} of all points (control points included). */
+    public float[] bounds() {
+        float l = Float.MAX_VALUE, t = Float.MAX_VALUE, r = -Float.MAX_VALUE, b = -Float.MAX_VALUE;
+        for (int i = 0; i + 1 < nPts; i += 2) {
+            l = Math.min(l, pts[i]);
+            r = Math.max(r, pts[i]);
+            t = Math.min(t, pts[i + 1]);
+            b = Math.max(b, pts[i + 1]);
+        }
+        return new float[]{l, t, r, b};
+    }
     public byte opAt(int i) { return ops[i]; }
     public float[] points() { return pts; }
 
@@ -165,5 +177,54 @@ public final class VPath {
             p.pts[i + 1] += dy;
         }
         return p;
+    }
+
+    /** Smooth closed curve through x,y pairs (Catmull-Rom converted to cubic Beziers). */
+    public static VPath smoothClosed(float[] xy) {
+        VPath p = new VPath();
+        int n = xy.length / 2;
+        p.moveTo(xy[0], xy[1]);
+        for (int i = 0; i < n; i++) {
+            int i0 = (i - 1 + n) % n, i2 = (i + 1) % n, i3 = (i + 2) % n;
+            p.catmull(xy, i0, i, i2, i3);
+        }
+        return p.close();
+    }
+
+    /** Smooth open curve through x,y pairs. */
+    public static VPath smoothOpen(float[] xy) {
+        VPath p = new VPath();
+        int n = xy.length / 2;
+        p.moveTo(xy[0], xy[1]);
+        for (int i = 0; i < n - 1; i++) {
+            p.catmull(xy, Math.max(0, i - 1), i, i + 1, Math.min(n - 1, i + 2));
+        }
+        return p;
+    }
+
+    private void catmull(float[] xy, int i0, int i1, int i2, int i3) {
+        float x0 = xy[2 * i0], y0 = xy[2 * i0 + 1], x1 = xy[2 * i1], y1 = xy[2 * i1 + 1];
+        float x2 = xy[2 * i2], y2 = xy[2 * i2 + 1], x3 = xy[2 * i3], y3 = xy[2 * i3 + 1];
+        cubicTo(x1 + (x2 - x0) / 6f, y1 + (y2 - y0) / 6f, x2 - (x3 - x1) / 6f, y2 - (y3 - y1) / 6f, x2, y2);
+    }
+
+    /** x,y pairs mirrored at x = axis (order reversed so the curve keeps its direction). */
+    public static float[] mirror(float[] xy, float axis) {
+        int n = xy.length / 2;
+        float[] out = new float[xy.length];
+        for (int i = 0; i < n; i++) {
+            out[2 * i] = 2 * axis - xy[2 * (n - 1 - i)];
+            out[2 * i + 1] = xy[2 * (n - 1 - i) + 1];
+        }
+        return out;
+    }
+
+    /** Open curve: left half (ending on the axis) followed by its mirror image. */
+    public static float[] withMirror(float[] leftHalf, float axis) {
+        float[] m = mirror(leftHalf, axis);
+        float[] out = new float[leftHalf.length + m.length - 2];
+        System.arraycopy(leftHalf, 0, out, 0, leftHalf.length);
+        System.arraycopy(m, 2, out, leftHalf.length, m.length - 2);
+        return out;
     }
 }

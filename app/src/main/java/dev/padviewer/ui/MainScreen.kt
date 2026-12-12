@@ -2,6 +2,11 @@ package dev.padviewer.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +52,7 @@ import dev.padviewer.Settings
 import dev.padviewer.input.InputEngine
 import dev.padviewer.overlay.OverlayService
 import dev.padviewer.overlay.PadView
+import dev.padviewer.overlay.PhotoStore
 import dev.padviewer.shizuku.ShizukuBridge
 import kotlin.math.roundToInt
 
@@ -195,6 +201,17 @@ private fun ShizukuCard() {
 @Composable
 private fun DesignCard() {
     SectionCard("デザイン") {
+        val modes = listOf(false to "シンプル", true to "実物の写真")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            modes.forEachIndexed { i, (photo, label) ->
+                SegmentedButton(
+                    selected = Settings.photoMode == photo,
+                    onClick = { Settings.photoMode = photo },
+                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                ) { Text(label) }
+            }
+        }
+        if (Settings.photoMode) PhotoImport()
         val auto = Settings.design == "auto"
         DesignOption(
             selected = auto,
@@ -218,6 +235,50 @@ private fun DesignCard() {
             }
         }
     }
+}
+
+/** Pick a photo per design; it is cut out along the traced outline and aligned automatically. */
+@Composable
+private fun PhotoImport() {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = pending
+        pending = null
+        if (uri == null || id == null) return@rememberLauncherForActivityResult
+        busy = id
+        error = null
+        val app = context.applicationContext
+        Thread {
+            val err = PhotoStore.import(app, id, uri)
+            Handler(Looper.getMainLooper()).post {
+                busy = null
+                error = err?.let { "読み込めませんでした: $it" }
+            }
+        }.start()
+    }
+    @Suppress("UNUSED_VARIABLE") val v = PhotoStore.version // recompose after import / delete
+    Hint("正面から撮ったコントローラーの写真(背景は白)を選ぶと、形に合わせて切り抜いて、その上に入力を表示します。デザインの元になった写真と同じ画像なら位置はぴったり合います。写真は端末の中だけに保存されます。")
+    DESIGNS.forEach { (id, label) ->
+        val has = PhotoStore.has(context, id)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+                Hint(if (busy == id) "読み込み中…" else if (has) "読み込み済み" else "未設定(シンプル表示になります)")
+            }
+            if (has) TextButton(onClick = { PhotoStore.delete(context, id) }) { Text("削除") }
+            FilledTonalButton(
+                onClick = {
+                    pending = id
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                enabled = busy == null,
+            ) { Text(if (has) "選び直す" else "写真を選ぶ") }
+        }
+    }
+    error?.let { Hint(it, MaterialTheme.colorScheme.error) }
 }
 
 @Composable
